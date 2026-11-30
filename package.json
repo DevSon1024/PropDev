@@ -2,9 +2,26 @@
   "name": "propdev",
   "displayName": "PropDev",
   "description": "View Windows-inspired filesystem properties for files and folders in the Explorer.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "Devson1024",
+  "license": "MIT",
   "icon": "media/icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/DevSon1024/PropDev.git"
+  },
+  "homepage": "https://github.com/DevSon1024/PropDev#readme",
+  "bugs": {
+    "url": "https://github.com/DevSon1024/PropDev/issues"
+  },
+  "keywords": [
+    "file properties",
+    "properties",
+    "metadata",
+    "explorer",
+    "folder size",
+    "file info"
+  ],
   "engines": {
     "vscode": "^1.96.0"
   },

@@ -95,3 +95,7 @@ Open the workspace in VS Code and press `F5` (or run the **Run Extension** launc
 - **Hidden Attribute**: Hidden status is determined by leading-dot naming conventions (`.filename`); Windows-specific `FILE_ATTRIBUTE_HIDDEN` flags are not queried without native/shell calls.
 - **MIME Detection**: MIME types are inferred from file extensions only, not from file content inspection.
 - **Symbolic Links**: Symbolic links are detected via `lstat` and are not followed during recursive folder calculations.
+
+## License
+
+Licensed under the [MIT License](LICENSE).
