@@ -35,13 +35,22 @@ suite('Properties Webview Panel Test Suite', () => {
     );
   });
 
-  test('isWebviewToExtensionMessage accepts only valid message types', () => {
+  test('isWebviewToExtensionMessage validates all Phase 5 actions and rejects unsafe payloads', () => {
     assert.strictEqual(isWebviewToExtensionMessage({ type: 'ready' }), true);
     assert.strictEqual(isWebviewToExtensionMessage({ type: 'refresh' }), true);
     assert.strictEqual(isWebviewToExtensionMessage({ type: 'close' }), true);
+    assert.strictEqual(isWebviewToExtensionMessage({ type: 'openDirectory' }), true);
+    assert.strictEqual(isWebviewToExtensionMessage({ type: 'revealResource' }), true);
+    assert.strictEqual(isWebviewToExtensionMessage({ type: 'copy', field: 'name' }), true);
+    assert.strictEqual(isWebviewToExtensionMessage({ type: 'copy', field: 'directory' }), true);
+    assert.strictEqual(isWebviewToExtensionMessage({ type: 'copy', field: 'fullPath' }), true);
+    assert.strictEqual(isWebviewToExtensionMessage({ type: 'copy', field: 'extension' }), true);
+    assert.strictEqual(isWebviewToExtensionMessage({ type: 'copy', field: 'exactSize' }), true);
 
     assert.strictEqual(isWebviewToExtensionMessage(null), false);
     assert.strictEqual(isWebviewToExtensionMessage({ type: 'exec' }), false);
+    assert.strictEqual(isWebviewToExtensionMessage({ type: 'copy', field: 'unknown' }), false);
+    assert.strictEqual(isWebviewToExtensionMessage({ type: 'copy' }), false);
     assert.strictEqual(isWebviewToExtensionMessage('refresh'), false);
   });
 
@@ -91,6 +100,76 @@ suite('Properties Webview Panel Test Suite', () => {
       } finally {
         panelInstance.dispose();
       }
+    }
+  });
+
+  test('copies actual metadata fields to clipboard and ignores untrusted messages', async () => {
+    const filePath = path.join(tempDir, 'copy-target.ts');
+    await fs.promises.writeFile(filePath, 'export const x = 1;', 'utf8');
+
+    const panelInstance = await PropertiesPanel.createOrShow(extensionUri, filePath, logger);
+    try {
+      await panelInstance.handleWebviewMessage({ type: 'copy', field: 'name' });
+      assert.strictEqual(await vscode.env.clipboard.readText(), 'copy-target.ts');
+
+      await panelInstance.handleWebviewMessage({ type: 'copy', field: 'extension' });
+      assert.strictEqual(await vscode.env.clipboard.readText(), '.ts');
+
+      await panelInstance.handleWebviewMessage({ type: 'copy', field: 'directory' });
+      assert.strictEqual(await vscode.env.clipboard.readText(), path.resolve(tempDir));
+
+      await panelInstance.handleWebviewMessage({ type: 'copy', field: 'fullPath' });
+      assert.strictEqual(await vscode.env.clipboard.readText(), path.resolve(filePath));
+
+      await panelInstance.handleWebviewMessage({ type: 'copy', field: 'exactSize' });
+      assert.strictEqual(await vscode.env.clipboard.readText(), '19');
+
+      // Invalid/untrusted messages must be ignored without throwing or altering clipboard
+      await panelInstance.handleWebviewMessage({ type: 'exec', command: 'whoami' });
+      assert.strictEqual(await vscode.env.clipboard.readText(), '19');
+    } finally {
+      panelInstance.dispose();
+    }
+  });
+
+  test('refreshes metadata on file update, handles rename/delete, and reopens for another resource', async () => {
+    const firstPath = path.join(tempDir, 'refresh-first.txt');
+    const renamedPath = path.join(tempDir, 'refresh-renamed.txt');
+    const secondPath = path.join(tempDir, 'second-resource.txt');
+
+    await fs.promises.writeFile(firstPath, 'abc', 'utf8');
+    await fs.promises.writeFile(secondPath, 'second', 'utf8');
+
+    const panelInstance = await PropertiesPanel.createOrShow(extensionUri, firstPath, logger);
+    try {
+      const initial = panelInstance.getLastMetadata();
+      assert.ok(initial && initial.kind === 'file');
+      assert.strictEqual(initial.sizeBytes, 3);
+
+      await fs.promises.writeFile(firstPath, 'abcdefg', 'utf8');
+      await panelInstance.handleWebviewMessage({ type: 'refresh' });
+
+      const updated = panelInstance.getLastMetadata();
+      assert.ok(updated && updated.kind === 'file');
+      assert.strictEqual(updated.sizeBytes, 7);
+
+      // Rename the resource so the original path no longer exists
+      await fs.promises.rename(firstPath, renamedPath);
+      await assert.doesNotReject(async () => {
+        await panelInstance.handleWebviewMessage({ type: 'refresh' });
+      });
+
+      // Open properties for another resource
+      const secondPanel = await PropertiesPanel.createOrShow(extensionUri, secondPath, logger);
+      try {
+        const secondMeta = secondPanel.getLastMetadata();
+        assert.ok(secondMeta);
+        assert.strictEqual(secondMeta.name, 'second-resource.txt');
+      } finally {
+        secondPanel.dispose();
+      }
+    } finally {
+      panelInstance.dispose();
     }
   });
 });

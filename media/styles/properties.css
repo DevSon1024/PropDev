@@ -175,6 +175,81 @@ body {
   word-break: break-word;
 }
 
+.prop-value-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.prop-value-content {
+  min-width: 0;
+  flex: 1;
+}
+
+.link-btn {
+  appearance: none;
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: var(--vscode-textLink-foreground, var(--vscode-editor-foreground));
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.link-btn:hover {
+  color: var(--vscode-textLink-activeForeground, var(--vscode-textLink-foreground));
+  text-decoration: underline;
+}
+
+.link-btn:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.copy-btn {
+  appearance: none;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 2px;
+  border: 1px solid var(--vscode-contrastBorder, transparent);
+  background: transparent;
+  color: var(--vscode-descriptionForeground, var(--vscode-editor-foreground));
+  font-family: inherit;
+  font-size: 0.85em;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.copy-btn:hover {
+  background-color: var(--vscode-list-hoverBackground, rgba(128, 128, 128, 0.15));
+  color: var(--vscode-editor-foreground);
+}
+
+.copy-btn:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+
+.copy-btn svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+}
+
+.copy-btn.is-copied {
+  color: var(--vscode-charts-green, var(--vscode-textLink-foreground));
+  border-color: var(--vscode-contrastBorder, transparent);
+}
+
 .prop-value-muted {
   color: var(--vscode-descriptionForeground, var(--vscode-editor-foreground));
   font-style: italic;

@@ -2,6 +2,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { ResourceMetadata } from '../models/metadataTypes';
 import {
+  CopyableField,
   ExtensionToWebviewMessage,
   isWebviewToExtensionMessage,
 } from '../models/webviewMessages';
@@ -9,6 +10,14 @@ import { getResourceMetadata } from '../services/metadataService';
 import { toResourceAccessError } from '../utils/errors';
 import { ExtensionLogger } from '../utils/logger';
 import { buildPropertiesHtml } from './propertiesHtml';
+
+const COPY_FIELD_LABELS: Readonly<Record<CopyableField, string>> = {
+  name: 'Filename',
+  directory: 'Directory path',
+  fullPath: 'Full path',
+  extension: 'File extension',
+  exactSize: 'Exact size',
+};
 
 /**
  * Controls a Properties WebviewPanel for a single filesystem resource.
@@ -20,6 +29,7 @@ export class PropertiesPanel implements vscode.Disposable {
   private readonly panel: vscode.WebviewPanel;
   private readonly extensionUri: vscode.Uri;
   private readonly targetPath: string;
+  private readonly targetUri: vscode.Uri;
   private readonly logger: ExtensionLogger;
   private readonly disposables: vscode.Disposable[] = [];
 
@@ -37,6 +47,7 @@ export class PropertiesPanel implements vscode.Disposable {
     this.panel = panel;
     this.extensionUri = extensionUri;
     this.targetPath = targetPath;
+    this.targetUri = vscode.Uri.file(targetPath);
     this.logger = logger;
 
     const name = path.basename(targetPath) || targetPath;
@@ -65,9 +76,10 @@ export class PropertiesPanel implements vscode.Disposable {
     targetPath: string,
     logger: ExtensionLogger
   ): Promise<PropertiesPanel> {
+    const resolvedPath = path.resolve(targetPath);
     const normalizedKey = process.platform === 'win32'
-      ? path.resolve(targetPath).toLowerCase()
-      : path.resolve(targetPath);
+      ? resolvedPath.toLowerCase()
+      : resolvedPath;
 
     const existing = PropertiesPanel.panels.get(normalizedKey);
     if (existing && !existing.isDisposed) {
@@ -76,7 +88,7 @@ export class PropertiesPanel implements vscode.Disposable {
       return existing;
     }
 
-    const name = path.basename(targetPath) || targetPath;
+    const name = path.basename(resolvedPath) || resolvedPath;
     const panel = vscode.window.createWebviewPanel(
       PropertiesPanel.viewType,
       `Properties: ${name}`,
@@ -88,7 +100,7 @@ export class PropertiesPanel implements vscode.Disposable {
       }
     );
 
-    const instance = new PropertiesPanel(panel, extensionUri, path.resolve(targetPath), logger);
+    const instance = new PropertiesPanel(panel, extensionUri, resolvedPath, logger);
     PropertiesPanel.panels.set(normalizedKey, instance);
     await instance.loadMetadata(false);
     return instance;
@@ -138,7 +150,10 @@ export class PropertiesPanel implements vscode.Disposable {
     }
   }
 
-  private async handleWebviewMessage(message: unknown): Promise<void> {
+  /**
+   * Processes a validated Webview message against the panel's own bound resource.
+   */
+  public async handleWebviewMessage(message: unknown): Promise<void> {
     if (!isWebviewToExtensionMessage(message)) {
       this.logger.warn('Ignored invalid message received from Properties Webview.');
       return;
@@ -164,6 +179,78 @@ export class PropertiesPanel implements vscode.Disposable {
       case 'close':
         this.panel.dispose();
         break;
+      case 'openDirectory':
+        await this.openContainingDirectory();
+        break;
+      case 'revealResource':
+        await this.revealSelectedResource();
+        break;
+      case 'copy':
+        await this.copyFieldValue(message.field);
+        break;
+    }
+  }
+
+  private async openContainingDirectory(): Promise<void> {
+    const dirPath = this.lastMetadata?.parentDirectory ?? path.dirname(this.targetPath);
+    try {
+      const opened = await vscode.env.openExternal(vscode.Uri.file(dirPath));
+      if (!opened) {
+        this.logger.warn(`Unable to open directory in system file manager: ${dirPath}`);
+        void vscode.window.showWarningMessage(`Could not open directory "${dirPath}".`);
+      }
+    } catch (error: unknown) {
+      this.logger.error(`Failed to open directory ${dirPath}`, error);
+      void vscode.window.showErrorMessage(`Unable to open directory "${dirPath}".`);
+    }
+  }
+
+  private async revealSelectedResource(): Promise<void> {
+    try {
+      await vscode.commands.executeCommand('revealFileInOS', this.targetUri);
+    } catch (error: unknown) {
+      this.logger.error(`Failed to reveal resource ${this.targetPath}`, error);
+      void vscode.window.showErrorMessage(`Unable to reveal "${this.targetPath}" in the system file manager.`);
+    }
+  }
+
+  private async copyFieldValue(field: CopyableField): Promise<void> {
+    const value = this.extractCopyValue(field);
+    if (value === undefined) {
+      return;
+    }
+
+    try {
+      await vscode.env.clipboard.writeText(value);
+      const label = COPY_FIELD_LABELS[field];
+      this.postOrQueue({
+        type: 'copied',
+        field,
+        label,
+      });
+    } catch (error: unknown) {
+      this.logger.error(`Failed to copy ${field} to clipboard`, error);
+      void vscode.window.showErrorMessage('Unable to copy value to clipboard.');
+    }
+  }
+
+  private extractCopyValue(field: CopyableField): string | undefined {
+    const meta = this.lastMetadata;
+    if (!meta) {
+      return undefined;
+    }
+
+    switch (field) {
+      case 'name':
+        return meta.name;
+      case 'directory':
+        return meta.parentDirectory;
+      case 'fullPath':
+        return meta.fullPath;
+      case 'extension':
+        return meta.extension || undefined;
+      case 'exactSize':
+        return typeof meta.sizeBytes === 'number' ? String(meta.sizeBytes) : undefined;
     }
   }
 

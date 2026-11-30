@@ -9,6 +9,8 @@
   const refreshBtn = document.getElementById('refresh-btn');
   const closeBtn = document.getElementById('close-btn');
 
+  const copyFeedbackTimers = new Map();
+
   const dateFormatter = new Intl.DateTimeFormat(undefined, {
     year: 'numeric',
     month: 'short',
@@ -47,6 +49,22 @@
         'M3.5 1.5A1.5 1.5 0 0 1 5 0h4.586a1.5 1.5 0 0 1 1.06.44l2.915 2.914a1.5 1.5 0 0 1 .439 1.06V14.5A1.5 1.5 0 0 1 12.5 16h-7A1.5 1.5 0 0 1 4 14.5v-13zM5 1a.5.5 0 0 0-.5.5v13a.5.5 0 0 0 .5.5h7.5a.5.5 0 0 0 .5-.5V5h-3A1.5 1.5 0 0 1 8.5 3.5V1H5zm4.5.207V3.5a.5.5 0 0 0 .5.5h2.293L9.5 1.207z'
       );
     }
+    svg.appendChild(path);
+    return svg;
+  }
+
+  function createCopyIcon() {
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('fill', 'currentColor');
+    svg.setAttribute('aria-hidden', 'true');
+
+    const path = document.createElementNS(svgNS, 'path');
+    path.setAttribute(
+      'd',
+      'M4 4l1-1h5.414L14 6.586V14l-1 1H5l-1-1V4zm9 3l-3-3H5v10h8V7zM3 1H11v1H3v10H2V2l1-1z'
+    );
     svg.appendChild(path);
     return svg;
   }
@@ -128,6 +146,54 @@
     return { text: 'Yes', muted: false };
   }
 
+  function createCopyButton(field, label) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'copy-btn';
+    btn.dataset.copyField = field;
+    btn.setAttribute('aria-label', `Copy ${label}`);
+    btn.title = `Copy ${label}`;
+    btn.appendChild(createCopyIcon());
+
+    const labelSpan = document.createElement('span');
+    labelSpan.className = 'copy-btn-text';
+    btn.appendChild(labelSpan);
+
+    btn.addEventListener('click', () => {
+      vscode.postMessage({ type: 'copy', field });
+    });
+
+    return btn;
+  }
+
+  function showCopiedFeedback(field) {
+    const btn = bodyEl ? bodyEl.querySelector(`button[data-copy-field="${field}"]`) : null;
+    if (!btn) {
+      return;
+    }
+
+    const existingTimer = copyFeedbackTimers.get(field);
+    if (existingTimer) {
+      clearTimeout(existingTimer);
+    }
+
+    btn.classList.add('is-copied');
+    const textEl = btn.querySelector('.copy-btn-text');
+    if (textEl) {
+      textEl.textContent = 'Copied';
+    }
+
+    const timer = setTimeout(() => {
+      btn.classList.remove('is-copied');
+      if (textEl) {
+        textEl.textContent = '';
+      }
+      copyFeedbackTimers.delete(field);
+    }, 1800);
+
+    copyFeedbackTimers.set(field, timer);
+  }
+
   function createRow(label, valueSpec) {
     const row = document.createElement('div');
     row.className = 'prop-row';
@@ -144,15 +210,44 @@
     if (valueSpec.mono) {
       dd.classList.add('prop-value-mono');
     }
-    dd.textContent = valueSpec.text;
+
+    const valueRow = document.createElement('div');
+    valueRow.className = 'prop-value-row';
+
+    const contentWrap = document.createElement('div');
+    contentWrap.className = 'prop-value-content';
+
+    if (valueSpec.action) {
+      const linkBtn = document.createElement('button');
+      linkBtn.type = 'button';
+      linkBtn.className = 'link-btn';
+      linkBtn.textContent = valueSpec.text;
+      linkBtn.title = valueSpec.actionTitle || valueSpec.text;
+      linkBtn.setAttribute('aria-label', valueSpec.actionTitle || valueSpec.text);
+      linkBtn.addEventListener('click', () => {
+        vscode.postMessage({ type: valueSpec.action });
+      });
+      contentWrap.appendChild(linkBtn);
+    } else {
+      const textSpan = document.createElement('span');
+      textSpan.textContent = valueSpec.text;
+      contentWrap.appendChild(textSpan);
+    }
 
     if (valueSpec.subnote) {
       const sub = document.createElement('span');
       sub.className = 'prop-subnote';
       sub.textContent = valueSpec.subnote;
-      dd.appendChild(sub);
+      contentWrap.appendChild(sub);
     }
 
+    valueRow.appendChild(contentWrap);
+
+    if (valueSpec.copyField) {
+      valueRow.appendChild(createCopyButton(valueSpec.copyField, label));
+    }
+
+    dd.appendChild(valueRow);
     row.appendChild(dt);
     row.appendChild(dd);
     return row;
@@ -199,23 +294,54 @@
 
     bodyEl.appendChild(
       createSection('Identification', [
-        ['Name', { text: meta.name }],
+        ['Name', { text: meta.name, copyField: 'name' }],
         ['File type', { text: formatKindLabel(meta.kind) }],
-        ['File extension', { text: extText, muted: !meta.extension }],
+        [
+          'File extension',
+          {
+            text: extText,
+            muted: !meta.extension,
+            copyField: meta.extension ? 'extension' : undefined,
+          },
+        ],
         ['MIME / media type', mimeSpec],
       ])
     );
 
     bodyEl.appendChild(
       createSection('Location', [
-        ['Directory', { text: meta.parentDirectory, mono: true }],
-        ['Full path', { text: meta.fullPath, mono: true }],
+        [
+          'Directory',
+          {
+            text: meta.parentDirectory,
+            mono: true,
+            action: 'openDirectory',
+            actionTitle: 'Open directory in system file manager',
+            copyField: 'directory',
+          },
+        ],
+        [
+          'Full path',
+          {
+            text: meta.fullPath,
+            mono: true,
+            action: 'revealResource',
+            actionTitle: 'Reveal file in system file manager',
+            copyField: 'fullPath',
+          },
+        ],
       ])
     );
 
     bodyEl.appendChild(
       createSection('Size', [
-        ['Exact size', { text: `${meta.sizeBytes.toLocaleString()} bytes` }],
+        [
+          'Exact size',
+          {
+            text: `${meta.sizeBytes.toLocaleString()} bytes`,
+            copyField: 'exactSize',
+          },
+        ],
         ['Human-readable size', { text: meta.formattedSize }],
       ])
     );
@@ -236,15 +362,33 @@
   function renderFolderMetadata(meta) {
     bodyEl.appendChild(
       createSection('Identification', [
-        ['Folder name', { text: meta.name }],
+        ['Folder name', { text: meta.name, copyField: 'name' }],
         ['Resource type', { text: formatKindLabel(meta.kind) }],
       ])
     );
 
     bodyEl.appendChild(
       createSection('Location', [
-        ['Parent directory', { text: meta.parentDirectory, mono: true }],
-        ['Full path', { text: meta.fullPath, mono: true }],
+        [
+          'Parent directory',
+          {
+            text: meta.parentDirectory,
+            mono: true,
+            action: 'openDirectory',
+            actionTitle: 'Open parent directory in system file manager',
+            copyField: 'directory',
+          },
+        ],
+        [
+          'Full path',
+          {
+            text: meta.fullPath,
+            mono: true,
+            action: 'revealResource',
+            actionTitle: 'Reveal folder in system file manager',
+            copyField: 'fullPath',
+          },
+        ],
       ])
     );
 
@@ -286,10 +430,28 @@
   function renderSpecialMetadata(meta) {
     bodyEl.appendChild(
       createSection('Identification', [
-        ['Name', { text: meta.name }],
+        ['Name', { text: meta.name, copyField: 'name' }],
         ['Resource type', { text: formatKindLabel(meta.kind) }],
-        ['Full path', { text: meta.fullPath, mono: true }],
-        ['Parent directory', { text: meta.parentDirectory, mono: true }],
+        [
+          'Full path',
+          {
+            text: meta.fullPath,
+            mono: true,
+            action: 'revealResource',
+            actionTitle: 'Reveal resource in system file manager',
+            copyField: 'fullPath',
+          },
+        ],
+        [
+          'Parent directory',
+          {
+            text: meta.parentDirectory,
+            mono: true,
+            action: 'openDirectory',
+            actionTitle: 'Open parent directory in system file manager',
+            copyField: 'directory',
+          },
+        ],
       ])
     );
 
@@ -375,6 +537,7 @@
   }
 
   function renderLoaded(meta) {
+    const previousScrollY = window.scrollY;
     if (appEl) {
       appEl.dataset.state = 'loaded';
     }
@@ -402,6 +565,8 @@
     } else {
       renderSpecialMetadata(meta);
     }
+
+    window.scrollTo(0, previousScrollY);
   }
 
   window.addEventListener('message', (event) => {
@@ -415,6 +580,8 @@
       renderLoaded(msg.metadata);
     } else if (msg.type === 'error') {
       renderError(msg.message, msg.path);
+    } else if (msg.type === 'copied' && msg.field) {
+      showCopiedFeedback(msg.field);
     }
   });
 
