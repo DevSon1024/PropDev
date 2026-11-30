@@ -1,0 +1,40 @@
+{
+  "name": "file-properties",
+  "displayName": "File Properties",
+  "description": "View Windows-inspired filesystem properties for files and folders in the Explorer.",
+  "version": "0.1.0",
+  "publisher": "devson1024",
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [],
+  "main": "./out/src/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "fileProperties.test",
+        "title": "File Properties: Test Activation"
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "check-types": "tsc --noEmit -p ./",
+    "test": "node out/test/runTest.js",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^22.10.0",
+    "@types/vscode": "^1.96.0",
+    "@vscode/test-cli": "^0.0.10",
+    "@vscode/test-electron": "^2.4.1",
+    "@vscode/vsce": "^3.2.2",
+    "typescript": "^5.7.3"
+  }
+}

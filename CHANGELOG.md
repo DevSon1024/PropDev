@@ -1,0 +1,5 @@
+# Changelog
+
+## 0.1.0
+
+- Initial project scaffolding and minimal extension activation.
