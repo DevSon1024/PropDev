@@ -1,0 +1,96 @@
+import * as assert from 'assert';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import * as vscode from 'vscode';
+import { isWebviewToExtensionMessage } from '../src/models/webviewMessages';
+import { buildPropertiesHtml, escapeHtml } from '../src/providers/propertiesHtml';
+import { PropertiesPanel } from '../src/providers/propertiesPanel';
+import { getResourceMetadata } from '../src/services/metadataService';
+import { ExtensionLogger } from '../src/utils/logger';
+
+suite('Properties Webview Panel Test Suite', () => {
+  let tempDir: string;
+  let extensionUri: vscode.Uri;
+  let logger: ExtensionLogger;
+
+  suiteSetup(async () => {
+    tempDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'file-properties-ui-'));
+    const ext = vscode.extensions.getExtension('devson1024.file-properties');
+    assert.ok(ext, 'Extension should be present');
+    await ext.activate();
+    extensionUri = ext.extensionUri;
+    logger = new ExtensionLogger('File Properties Test');
+  });
+
+  suiteTeardown(async () => {
+    logger.dispose();
+    await fs.promises.rm(tempDir, { recursive: true, force: true });
+  });
+
+  test('escapeHtml neutralizes HTML injection characters', () => {
+    assert.strictEqual(
+      escapeHtml('<script>alert("xss" & \'1\')</script>'),
+      '&lt;script&gt;alert(&quot;xss&quot; &amp; &#39;1&#39;)&lt;/script&gt;'
+    );
+  });
+
+  test('isWebviewToExtensionMessage accepts only valid message types', () => {
+    assert.strictEqual(isWebviewToExtensionMessage({ type: 'ready' }), true);
+    assert.strictEqual(isWebviewToExtensionMessage({ type: 'refresh' }), true);
+    assert.strictEqual(isWebviewToExtensionMessage({ type: 'close' }), true);
+
+    assert.strictEqual(isWebviewToExtensionMessage(null), false);
+    assert.strictEqual(isWebviewToExtensionMessage({ type: 'exec' }), false);
+    assert.strictEqual(isWebviewToExtensionMessage('refresh'), false);
+  });
+
+  test('opens Webview panel and loads matching metadata for required file and folder types', async () => {
+    const emptyDir = path.join(tempDir, 'empty-folder');
+    const populatedDir = path.join(tempDir, 'populated-folder');
+    await fs.promises.mkdir(emptyDir);
+    await fs.promises.mkdir(populatedDir);
+    await fs.promises.writeFile(path.join(populatedDir, 'inside.txt'), 'inside', 'utf8');
+
+    const fixtures: Array<{ path: string; expectedMime?: string }> = [
+      { path: path.join(tempDir, 'index.html'), expectedMime: 'text/html' },
+      { path: path.join(tempDir, 'app.js'), expectedMime: 'text/javascript' },
+      { path: path.join(tempDir, 'icon.png'), expectedMime: 'image/png' },
+      { path: path.join(tempDir, 'doc.pdf'), expectedMime: 'application/pdf' },
+      { path: path.join(tempDir, 'LICENSE'), expectedMime: 'application/octet-stream' },
+    ];
+
+    for (const fixture of fixtures) {
+      await fs.promises.writeFile(fixture.path, 'sample', 'utf8');
+    }
+
+    const targets = [...fixtures.map((f) => f.path), emptyDir, populatedDir];
+
+    for (const targetPath of targets) {
+      const expected = await getResourceMetadata(targetPath);
+      const panelInstance = await PropertiesPanel.createOrShow(extensionUri, targetPath, logger);
+
+      try {
+        const webviewPanel = panelInstance.getWebviewPanel();
+        assert.strictEqual(webviewPanel.viewType, PropertiesPanel.viewType);
+
+        const html = buildPropertiesHtml(webviewPanel.webview, extensionUri, 'Test <Title>');
+        assert.ok(html.includes("default-src 'none'"));
+        assert.ok(html.includes('Test &lt;Title&gt;'));
+
+        const actual = panelInstance.getLastMetadata();
+        assert.ok(actual, `Panel should load metadata for ${targetPath}`);
+        assert.strictEqual(actual.name, expected.name);
+        assert.strictEqual(actual.kind, expected.kind);
+        assert.strictEqual(actual.fullPath, expected.fullPath);
+
+        const fixture = fixtures.find((f) => f.path === targetPath);
+        if (fixture && actual.kind === 'file') {
+          assert.strictEqual(actual.mime.mimeType, fixture.expectedMime);
+        }
+      } finally {
+        panelInstance.dispose();
+      }
+    }
+  });
+});

@@ -6,6 +6,7 @@ export type ResourceErrorCode =
   | 'UNSUPPORTED_RESOURCE'
   | 'NOT_FOUND'
   | 'PERMISSION_DENIED'
+  | 'SYMLINK_LOOP'
   | 'UNEXPECTED';
 
 /**
@@ -57,6 +58,14 @@ export function toResourceAccessError(error: unknown, resourcePath?: string): Re
     return new ResourceAccessError(
       'PERMISSION_DENIED',
       `Permission denied while accessing ${target}.`,
+      error instanceof Error ? error.message : String(error)
+    );
+  }
+
+  if (errno === 'ELOOP') {
+    return new ResourceAccessError(
+      'SYMLINK_LOOP',
+      `Too many symbolic link levels encountered while accessing ${target}.`,
       error instanceof Error ? error.message : String(error)
     );
   }

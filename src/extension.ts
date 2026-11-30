@@ -14,7 +14,7 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(logger);
 
   const testCommandDisposable = registerTestCommand(logger);
-  const viewPropertiesDisposable = registerViewPropertiesCommand(logger);
+  const viewPropertiesDisposable = registerViewPropertiesCommand(context.extensionUri, logger);
   context.subscriptions.push(testCommandDisposable, viewPropertiesDisposable);
 
   logger.info('File Properties extension activated.');
