@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { registerTestCommand } from './commands/testCommand';
+import { registerViewPropertiesCommand } from './commands/viewPropertiesCommand';
 import { ExtensionLogger } from './utils/logger';
 
 let extensionLogger: ExtensionLogger | undefined;
@@ -13,7 +14,8 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(logger);
 
   const testCommandDisposable = registerTestCommand(logger);
-  context.subscriptions.push(testCommandDisposable);
+  const viewPropertiesDisposable = registerViewPropertiesCommand(logger);
+  context.subscriptions.push(testCommandDisposable, viewPropertiesDisposable);
 
   logger.info('File Properties extension activated.');
 }

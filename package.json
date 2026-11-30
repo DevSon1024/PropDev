@@ -17,8 +17,21 @@
       {
         "command": "fileProperties.test",
         "title": "File Properties: Test Activation"
+      },
+      {
+        "command": "fileProperties.view",
+        "title": "View Properties"
       }
-    ]
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "fileProperties.view",
+          "when": "resourceScheme == 'file'",
+          "group": "9_properties@100"
+        }
+      ]
+    }
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",
