@@ -217,6 +217,10 @@
     const contentWrap = document.createElement('div');
     contentWrap.className = 'prop-value-content';
 
+    if (valueSpec.id) {
+      contentWrap.id = valueSpec.id;
+    }
+
     if (valueSpec.action) {
       const linkBtn = document.createElement('button');
       linkBtn.type = 'button';
@@ -394,24 +398,25 @@
 
     const totalSizeSpec =
       typeof meta.sizeBytes === 'number' && meta.formattedSize
-        ? { text: `${meta.formattedSize} (${meta.sizeBytes.toLocaleString()} bytes)` }
-        : { text: 'Not yet calculated', muted: true };
+        ? { id: 'folder-total-size', text: `${meta.formattedSize} (${meta.sizeBytes.toLocaleString()} bytes)` }
+        : { id: 'folder-total-size', text: 'Calculating...', muted: true };
 
     const fileCountSpec =
       typeof meta.fileCount === 'number'
-        ? { text: meta.fileCount.toLocaleString() }
-        : { text: 'Not yet calculated', muted: true };
+        ? { id: 'folder-file-count', text: meta.fileCount.toLocaleString() }
+        : { id: 'folder-file-count', text: 'Calculating...', muted: true };
 
     const folderCountSpec =
       typeof meta.folderCount === 'number'
-        ? { text: meta.folderCount.toLocaleString() }
-        : { text: 'Not yet calculated', muted: true };
+        ? { id: 'folder-folder-count', text: meta.folderCount.toLocaleString() }
+        : { id: 'folder-folder-count', text: 'Calculating...', muted: true };
 
     bodyEl.appendChild(
       createSection('Contents', [
         ['Total size', totalSizeSpec],
         ['File count', fileCountSpec],
         ['Subfolder count', folderCountSpec],
+        ['Analysis status', { id: 'folder-analysis-status', text: 'Calculating...', muted: true }],
       ])
     );
 
@@ -569,6 +574,77 @@
     window.scrollTo(0, previousScrollY);
   }
 
+  function updateFolderAnalysis(analysis) {
+    if (!analysis || !bodyEl) {
+      return;
+    }
+
+    const sizeEl = document.getElementById('folder-total-size');
+    const filesEl = document.getElementById('folder-file-count');
+    const foldersEl = document.getElementById('folder-folder-count');
+    const statusEl = document.getElementById('folder-analysis-status');
+
+    if (!sizeEl || !filesEl || !foldersEl || !statusEl) {
+      return;
+    }
+
+    const isError = analysis.status === 'error';
+
+    sizeEl.classList.toggle('prop-value-muted', isError);
+    filesEl.classList.toggle('prop-value-muted', isError);
+    foldersEl.classList.toggle('prop-value-muted', isError);
+
+    sizeEl.textContent = isError
+      ? 'Unavailable'
+      : `${analysis.formattedTotalSize} (${analysis.totalSizeBytes.toLocaleString()} bytes)`;
+    filesEl.textContent = isError ? 'Unavailable' : analysis.fileCount.toLocaleString();
+    foldersEl.textContent = isError ? 'Unavailable' : analysis.folderCount.toLocaleString();
+
+    clearElement(statusEl);
+    if (statusEl.parentElement) {
+      statusEl.parentElement.classList.remove('prop-value-muted');
+    }
+
+    const wrap = document.createElement('div');
+    wrap.className = 'analysis-status-wrap';
+
+    const statusText = document.createElement('span');
+    if (analysis.status === 'calculating') {
+      statusText.textContent = 'Calculating...';
+    } else if (analysis.status === 'completed') {
+      statusText.textContent =
+        analysis.symlinkCount > 0
+          ? `Completed (${analysis.symlinkCount.toLocaleString()} symbolic link(s) not followed)`
+          : 'Completed';
+    } else if (analysis.status === 'partial') {
+      statusText.className = 'status-badge-partial';
+      statusText.textContent = `Partial result (${analysis.skippedCount.toLocaleString()} inaccessible or missing entry/entries skipped)`;
+    } else if (analysis.status === 'cancelled') {
+      statusText.className = 'status-badge-partial';
+      statusText.textContent = 'Cancelled (partial counts shown)';
+    } else {
+      statusText.className = 'status-badge-error';
+      statusText.textContent = analysis.errorMessage || 'Calculation failed';
+    }
+    wrap.appendChild(statusText);
+
+    if (analysis.status === 'calculating') {
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'btn btn-secondary btn-compact';
+      cancelBtn.textContent = 'Cancel';
+      cancelBtn.setAttribute('aria-label', 'Cancel folder size calculation');
+      cancelBtn.title = 'Cancel folder size calculation';
+      cancelBtn.addEventListener('click', () => {
+        cancelBtn.disabled = true;
+        vscode.postMessage({ type: 'cancelFolderAnalysis' });
+      });
+      wrap.appendChild(cancelBtn);
+    }
+
+    statusEl.appendChild(wrap);
+  }
+
   window.addEventListener('message', (event) => {
     const msg = event.data;
     if (!msg || typeof msg !== 'object') {
@@ -582,6 +658,8 @@
       renderError(msg.message, msg.path);
     } else if (msg.type === 'copied' && msg.field) {
       showCopiedFeedback(msg.field);
+    } else if (msg.type === 'folderAnalysis' && msg.analysis) {
+      updateFolderAnalysis(msg.analysis);
     }
   });
 
