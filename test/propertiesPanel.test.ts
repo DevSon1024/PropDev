@@ -16,11 +16,11 @@ suite('Properties Webview Panel Test Suite', () => {
 
   suiteSetup(async () => {
     tempDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'file-properties-ui-'));
-    const ext = vscode.extensions.getExtension('devson1024.file-properties');
+    const ext = vscode.extensions.getExtension('devson1024.propdev');
     assert.ok(ext, 'Extension should be present');
     await ext.activate();
     extensionUri = ext.extensionUri;
-    logger = new ExtensionLogger('File Properties Test');
+    logger = new ExtensionLogger('PropDev Test');
   });
 
   suiteTeardown(async () => {

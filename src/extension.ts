@@ -6,10 +6,10 @@ import { ExtensionLogger } from './utils/logger';
 let extensionLogger: ExtensionLogger | undefined;
 
 /**
- * Activates the File Properties extension.
+ * Activates the PropDev extension.
  */
 export function activate(context: vscode.ExtensionContext): void {
-  const logger = new ExtensionLogger('File Properties');
+  const logger = new ExtensionLogger('PropDev');
   extensionLogger = logger;
   context.subscriptions.push(logger);
 
@@ -17,13 +17,13 @@ export function activate(context: vscode.ExtensionContext): void {
   const viewPropertiesDisposable = registerViewPropertiesCommand(context.extensionUri, logger);
   context.subscriptions.push(testCommandDisposable, viewPropertiesDisposable);
 
-  logger.info('File Properties extension activated.');
+  logger.info('PropDev extension activated.');
 }
 
 /**
- * Deactivates the File Properties extension.
+ * Deactivates the PropDev extension.
  */
 export function deactivate(): void {
-  extensionLogger?.info('File Properties extension deactivated.');
+  extensionLogger?.info('PropDev extension deactivated.');
   extensionLogger = undefined;
 }

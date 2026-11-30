@@ -1,9 +1,10 @@
 {
-  "name": "file-properties",
-  "displayName": "File Properties",
+  "name": "propdev",
+  "displayName": "PropDev",
   "description": "View Windows-inspired filesystem properties for files and folders in the Explorer.",
   "version": "0.1.0",
-  "publisher": "devson1024",
+  "publisher": "Devson1024",
+  "icon": "media/icon.png",
   "engines": {
     "vscode": "^1.96.0"
   },
@@ -16,7 +17,7 @@
     "commands": [
       {
         "command": "fileProperties.test",
-        "title": "File Properties: Test Activation"
+        "title": "PropDev: Test Activation"
       },
       {
         "command": "fileProperties.view",
@@ -39,7 +40,7 @@
     "watch": "tsc -watch -p ./",
     "check-types": "tsc --noEmit -p ./",
     "test": "node out/test/runTest.js",
-    "package": "vsce package"
+    "package": "vsce package -o PropDev-0.1.0.vsix"
   },
   "devDependencies": {
     "@types/mocha": "^10.0.10",

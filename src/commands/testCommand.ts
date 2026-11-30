@@ -8,7 +8,7 @@ export const TEST_COMMAND_ID = 'fileProperties.test';
  */
 export function registerTestCommand(logger: ExtensionLogger): vscode.Disposable {
   return vscode.commands.registerCommand(TEST_COMMAND_ID, () => {
-    logger.info('Executed File Properties test command.');
-    void vscode.window.showInformationMessage('File Properties extension is active.');
+    logger.info('Executed PropDev test command.');
+    void vscode.window.showInformationMessage('PropDev extension is active.');
   });
 }

@@ -9,7 +9,7 @@ import { ResolvedResource } from '../src/models/resourceTypes';
 import { resolveResource } from '../src/services/resourceResolver';
 import { ResourceAccessError } from '../src/utils/errors';
 
-suite('File Properties Extension Test Suite', () => {
+suite('PropDev Extension Test Suite', () => {
   let tempDir: string;
 
   suiteSetup(async () => {
@@ -21,8 +21,8 @@ suite('File Properties Extension Test Suite', () => {
   });
 
   test('Extension should be present and activate', async () => {
-    const extension = vscode.extensions.getExtension('devson1024.file-properties');
-    assert.ok(extension, 'Extension devson1024.file-properties should be registered');
+    const extension = vscode.extensions.getExtension('devson1024.propdev');
+    assert.ok(extension, 'Extension devson1024.propdev should be registered');
 
     await extension.activate();
     assert.strictEqual(extension.isActive, true, 'Extension should be active');
