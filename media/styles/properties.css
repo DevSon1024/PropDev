@@ -122,6 +122,26 @@ body {
   background-color: var(--vscode-button-secondaryHoverBackground, var(--vscode-list-hoverBackground));
 }
 
+.btn-compact {
+  padding: 2px 8px;
+  font-size: 0.85em;
+}
+
+.analysis-status-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.status-badge-partial {
+  color: var(--vscode-editorWarning-foreground, var(--vscode-descriptionForeground));
+}
+
+.status-badge-error {
+  color: var(--vscode-errorForeground, var(--vscode-descriptionForeground));
+}
+
 /* Sections & two-column property rows */
 .panel-body {
   display: flex;

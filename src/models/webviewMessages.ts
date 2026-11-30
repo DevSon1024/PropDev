@@ -1,3 +1,4 @@
+import { FolderAnalysisResult } from './folderAnalysisTypes';
 import { ResourceMetadata } from './metadataTypes';
 
 /**
@@ -40,6 +41,10 @@ export type ExtensionToWebviewMessage =
       readonly type: 'copied';
       readonly field: CopyableField;
       readonly label: string;
+    }
+  | {
+      readonly type: 'folderAnalysis';
+      readonly analysis: FolderAnalysisResult;
     };
 
 /**
@@ -52,6 +57,7 @@ export type WebviewToExtensionMessage =
   | { readonly type: 'close' }
   | { readonly type: 'openDirectory' }
   | { readonly type: 'revealResource' }
+  | { readonly type: 'cancelFolderAnalysis' }
   | { readonly type: 'copy'; readonly field: CopyableField };
 
 /**
@@ -69,6 +75,7 @@ export function isWebviewToExtensionMessage(value: unknown): value is WebviewToE
     case 'close':
     case 'openDirectory':
     case 'revealResource':
+    case 'cancelFolderAnalysis':
       return true;
     case 'copy':
       return typeof candidate.field === 'string' && COPYABLE_FIELDS.has(candidate.field);

@@ -41,6 +41,7 @@ suite('Properties Webview Panel Test Suite', () => {
     assert.strictEqual(isWebviewToExtensionMessage({ type: 'close' }), true);
     assert.strictEqual(isWebviewToExtensionMessage({ type: 'openDirectory' }), true);
     assert.strictEqual(isWebviewToExtensionMessage({ type: 'revealResource' }), true);
+    assert.strictEqual(isWebviewToExtensionMessage({ type: 'cancelFolderAnalysis' }), true);
     assert.strictEqual(isWebviewToExtensionMessage({ type: 'copy', field: 'name' }), true);
     assert.strictEqual(isWebviewToExtensionMessage({ type: 'copy', field: 'directory' }), true);
     assert.strictEqual(isWebviewToExtensionMessage({ type: 'copy', field: 'fullPath' }), true);
@@ -168,6 +169,25 @@ suite('Properties Webview Panel Test Suite', () => {
       } finally {
         secondPanel.dispose();
       }
+    } finally {
+      panelInstance.dispose();
+    }
+  });
+
+  test('runs folder analysis asynchronously when opening a directory panel', async () => {
+    const folderPath = path.join(tempDir, 'panel-folder-analysis');
+    await fs.promises.mkdir(folderPath);
+    await fs.promises.writeFile(path.join(folderPath, 'one.txt'), '1234', 'utf8');
+    await fs.promises.writeFile(path.join(folderPath, 'two.txt'), '56789', 'utf8');
+
+    const panelInstance = await PropertiesPanel.createOrShow(extensionUri, folderPath, logger);
+    try {
+      await panelInstance.waitForFolderAnalysis();
+      const analysis = panelInstance.getLastFolderAnalysis();
+      assert.ok(analysis, 'Folder analysis should complete for directory panel');
+      assert.strictEqual(analysis.status, 'completed');
+      assert.strictEqual(analysis.fileCount, 2);
+      assert.strictEqual(analysis.totalSizeBytes, 9);
     } finally {
       panelInstance.dispose();
     }

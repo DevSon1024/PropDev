@@ -1,11 +1,13 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { FolderAnalysisResult } from '../models/folderAnalysisTypes';
 import { ResourceMetadata } from '../models/metadataTypes';
 import {
   CopyableField,
   ExtensionToWebviewMessage,
   isWebviewToExtensionMessage,
 } from '../models/webviewMessages';
+import { analyzeFolder } from '../services/folderAnalysisService';
 import { getResourceMetadata } from '../services/metadataService';
 import { toResourceAccessError } from '../utils/errors';
 import { ExtensionLogger } from '../utils/logger';
@@ -36,7 +38,11 @@ export class PropertiesPanel implements vscode.Disposable {
   private isDisposed = false;
   private webviewReady = false;
   private lastMetadata: ResourceMetadata | undefined;
+  private lastFolderAnalysis: FolderAnalysisResult | undefined;
   private pendingMessage: ExtensionToWebviewMessage | undefined;
+  private activeAnalysisController: AbortController | undefined;
+  private activeAnalysisPromise: Promise<void> | undefined;
+  private analysisGeneration = 0;
 
   private constructor(
     panel: vscode.WebviewPanel,
@@ -110,6 +116,16 @@ export class PropertiesPanel implements vscode.Disposable {
     return this.lastMetadata;
   }
 
+  public getLastFolderAnalysis(): FolderAnalysisResult | undefined {
+    return this.lastFolderAnalysis;
+  }
+
+  public async waitForFolderAnalysis(): Promise<void> {
+    if (this.activeAnalysisPromise) {
+      await this.activeAnalysisPromise;
+    }
+  }
+
   public getWebviewPanel(): vscode.WebviewPanel {
     return this.panel;
   }
@@ -118,6 +134,9 @@ export class PropertiesPanel implements vscode.Disposable {
     if (this.isDisposed) {
       return;
     }
+
+    this.cancelActiveFolderAnalysis();
+    this.lastFolderAnalysis = undefined;
 
     this.postOrQueue({
       type: 'loading',
@@ -136,6 +155,10 @@ export class PropertiesPanel implements vscode.Disposable {
         type: 'loaded',
         metadata,
       });
+
+      if (metadata.kind === 'directory') {
+        this.startFolderAnalysis();
+      }
     } catch (error: unknown) {
       if (this.isDisposed) {
         return;
@@ -172,6 +195,12 @@ export class PropertiesPanel implements vscode.Disposable {
             metadata: this.lastMetadata,
           } satisfies ExtensionToWebviewMessage);
         }
+        if (this.lastFolderAnalysis) {
+          void this.panel.webview.postMessage({
+            type: 'folderAnalysis',
+            analysis: this.lastFolderAnalysis,
+          } satisfies ExtensionToWebviewMessage);
+        }
         break;
       case 'refresh':
         await this.loadMetadata(true);
@@ -185,9 +214,63 @@ export class PropertiesPanel implements vscode.Disposable {
       case 'revealResource':
         await this.revealSelectedResource();
         break;
+      case 'cancelFolderAnalysis':
+        this.cancelActiveFolderAnalysis();
+        break;
       case 'copy':
         await this.copyFieldValue(message.field);
         break;
+    }
+  }
+
+  private startFolderAnalysis(): void {
+    this.cancelActiveFolderAnalysis();
+    const controller = new AbortController();
+    this.activeAnalysisController = controller;
+    const generation = ++this.analysisGeneration;
+
+    const run = async (): Promise<void> => {
+      const result = await analyzeFolder(this.targetPath, {
+        signal: controller.signal,
+        onProgress: (progress) => {
+          if (this.isDisposed || generation !== this.analysisGeneration) {
+            return;
+          }
+          this.lastFolderAnalysis = progress;
+          if (this.webviewReady) {
+            void this.panel.webview.postMessage({
+              type: 'folderAnalysis',
+              analysis: progress,
+            } satisfies ExtensionToWebviewMessage);
+          }
+        },
+      });
+
+      if (this.isDisposed || generation !== this.analysisGeneration) {
+        return;
+      }
+
+      this.lastFolderAnalysis = result;
+      if (this.activeAnalysisController === controller) {
+        this.activeAnalysisController = undefined;
+      }
+      if (this.webviewReady) {
+        void this.panel.webview.postMessage({
+          type: 'folderAnalysis',
+          analysis: result,
+        } satisfies ExtensionToWebviewMessage);
+      }
+    };
+
+    this.activeAnalysisPromise = run().catch((error: unknown) => {
+      this.logger.error(`Unexpected folder analysis failure for ${this.targetPath}`, error);
+    });
+  }
+
+  private cancelActiveFolderAnalysis(): void {
+    if (this.activeAnalysisController) {
+      this.activeAnalysisController.abort();
+      this.activeAnalysisController = undefined;
     }
   }
 
@@ -270,6 +353,8 @@ export class PropertiesPanel implements vscode.Disposable {
       return;
     }
     this.isDisposed = true;
+    this.analysisGeneration += 1;
+    this.cancelActiveFolderAnalysis();
 
     const normalizedKey = process.platform === 'win32'
       ? this.targetPath.toLowerCase()
