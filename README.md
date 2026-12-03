@@ -1,6 +1,17 @@
+<div align="center">
+
+<img src="media/icon.png" alt="PropDev Logo" width="128" />
+
 # PropDev
 
-A lightweight Visual Studio Code extension (`Devson1024.propdev`) that adds a **View Properties** option to the Explorer context menu and displays a Windows-inspired properties panel backed by real filesystem metadata.
+[![Visual Studio Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/Devson1024.propdev?label=VS%20Code%20Marketplace)](https://marketplace.visualstudio.com/items?itemName=Devson1024.propdev)
+[![Installs](https://img.shields.io/visual-studio-marketplace/i/Devson1024.propdev)](https://marketplace.visualstudio.com/items?itemName=Devson1024.propdev)
+[![GitHub Release](https://img.shields.io/github/v/release/DevSon1024/PropDev)](https://github.com/DevSon1024/PropDev/releases)
+[![License: MIT](https://img.shields.io/github/license/DevSon1024/PropDev)](LICENSE)
+
+A lightweight Visual Studio Code and Google Antigravity extension (`Devson1024.propdev`) that adds a **View Properties** option to the Explorer context menu and displays a Windows-inspired properties panel backed by real filesystem metadata.
+
+</div>
 
 ## Features
 
@@ -26,7 +37,9 @@ A lightweight Visual Studio Code extension (`Devson1024.propdev`) that adds a **
 
 ## Screenshots
 
-Screenshots are not included in this repository yet. After launching the extension in VS Code or Google Antigravity, right-click any file or folder in the Explorer and choose **View Properties** to view the properties panel.
+### Properties Panel in Google Antigravity IDE
+
+![PropDev Properties panel in Antigravity IDE](media/screenshot-antigravity.png)
 
 ## Commands
 
@@ -36,6 +49,19 @@ Screenshots are not included in this repository yet. After launching the extensi
 | `fileProperties.test` | `PropDev: Test Activation` | Command Palette (diagnostic activation check) |
 
 ## Installation
+
+### From Visual Studio Code Marketplace
+
+Install directly from the [Visual Studio Code Marketplace](https://marketplace.visualstudio.com/items?itemName=Devson1024.propdev), or in VS Code:
+
+1. Open the **Extensions** view (`Ctrl+Shift+X`).
+2. Search for **PropDev** (`Devson1024.propdev`) and click **Install**.
+
+Or via Quick Open (`Ctrl+P`):
+
+```text
+ext install Devson1024.propdev
+```
 
 ### From VSIX Package
 
